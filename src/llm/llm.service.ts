@@ -9,18 +9,16 @@ export class LlmService {
 
   constructor(private readonly configService: ConfigService) {
     this.client = new OpenAI({
-      apiKey: this.configService.getOrThrow('OPEN_ROUTER_API_KEY'),
-      baseURL: 'https://openrouter.ai/api/v1',
+      apiKey: this.configService.getOrThrow('GROQ_API_KEY'),
+      baseURL: this.configService.getOrThrow('GROQ_BASE_URL'),
     });
-    this.model = this.configService.get('OPEN_ROUTER_MODEL') || 'openai/gpt-4o';
+    this.model = this.configService.getOrThrow('GROQ_MODEL');
   }
 
   async generateResponse(message: string): Promise<string> {
     const response = await this.client.chat.completions.create({
       model: this.model,
       messages: [{ role: 'user', content: message }],
-      store: false,
-      max_tokens: 1000,
     });
 
     return response.choices[0]?.message?.content ?? '';
