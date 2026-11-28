@@ -15,10 +15,13 @@ export class LlmService {
     this.model = this.configService.getOrThrow('GROQ_MODEL');
   }
 
-  async generateResponse(message: string): Promise<string> {
+  async generateResponse(message: string, instruction: string): Promise<string> {
     const response = await this.client.chat.completions.create({
       model: this.model,
-      messages: [{ role: 'user', content: message }],
+      messages: [
+        { role: 'system', content: instruction },
+        { role: 'user', content: message }
+      ],
     });
 
     return response.choices[0]?.message?.content ?? '';
