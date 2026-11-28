@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-
+import { LlmService } from '../llm/llm.service';
 @Injectable()
 export class AgentsService {
+  constructor(private readonly llmService: LlmService) {}
+
   async run(message: string): Promise<string> {
-    // Implement your logic here
-    return `Processed message: ${message}`;
+    const response = await this.llmService.generateResponse(message);
+    return response;
   }
 }
