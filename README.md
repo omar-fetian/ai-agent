@@ -1,132 +1,98 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Water Company Ticket Assistant
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A NestJS and TypeScript API that lets water company customers check their support tickets in a chat. It uses Groq to interpret requests and write replies, and looks up ticket facts in application code.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## What it can do
 
-## Description
+- Look up a ticket by number and explain its title, description, status, and assignee.
+- Find the customer's latest ticket when they ask about a ticket without supplying a number.
+- Offer the customer's latest ticket when the requested ticket is unavailable on their account. If they have no tickets, the assistant explains that or asks them to double-check the number.
+- Reply in the language of the customer's message, with friendly Egyptian Arabic for Arabic requests. Replies are plain text with right-to-left formatting for Arabic.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+The API gets the account number from a verified JWT. Both the numbered and latest-ticket lookups use that account number.
 
-## Project setup
+## Run the local demo
 
-```bash
-$ npm install
+Use Node.js 24 and a Groq API key. Install dependencies with `npm ci`, then create a `.env` file in the project root.
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+GROQ_BASE_URL=https://api.groq.com/openai/v1
+GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```sh
+npm run start:ticket-demo
 ```
 
-## Run tests
+The demo listens on `127.0.0.1:3000` unless you set a different `PORT`. It generates a one-hour token for sample account `1000000123` and saves it to the Git-ignored file `.tmp/ticket-demo-token.txt`. Press Enter in the demo terminal to print the token again. Watch mode reloads source changes with the same token. Restart the demo to get a new token.
 
-```bash
-# unit tests
-$ npm run test
+## Send a chat request
 
-# e2e tests
-$ npm run test:e2e
+In Postman, send a **POST** to `http://127.0.0.1:3000/agents/chat`. In **Authorization → Bearer Token**, paste the demo token. In **Body → raw → JSON**, enter:
 
-# test coverage
-$ npm run test:cov
+```json
+{
+  "message": "Tell me about ticket 43."
+}
 ```
 
-## Deployment
+The JSON response contains `model` and `content`. For example:
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+```json
+{
+  "model": "openai/gpt-oss-120b",
+  "content": "Ticket 43 is about low water pressure in the mornings. It's in progress and assigned to Sarah Wilson."
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+You can also call the endpoint from a second PowerShell terminal:
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
+```powershell
+$token = Get-Content .tmp/ticket-demo-token.txt -Raw
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3000/agents/chat' `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType 'application/json' `
+  -Body (@{ message = 'Can you follow up on my ticket?' } | ConvertTo-Json)
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+| Try this message | Expected behavior for the demo account |
+| --- | --- |
+| `Who is ticket 42 assigned to?` | Names John Doe. |
+| `Tell me about ticket 43.` | Describes the low-water-pressure issue and its status. |
+| `Can you follow up on my ticket?` | Looks up the latest ticket, number 44, about a water meter reading. |
+| `What is the status of ticket 45?` | Says the ticket is unavailable on this account and offers ticket 44. |
+| `ممكن أعرف حالة آخر تذكرة عندي؟` | Replies in Egyptian Arabic about ticket 44. |
 
-Or do it by hand:
+## How the lookup works
 
-```bash
-$ npm install @nestjs/observe
+1. The API verifies the Bearer token and reads its `account_id` claim.
+2. The model can request a ticket lookup by number or ask for the latest ticket.
+3. The backend looks up the ticket under the verified account and sends the result to the model to compose the reply.
+
+The demo reads from [sample-tickets.ts](src/tools/sample-tickets.ts). Tickets 42–44 belong to account `1000000123`. Ticket 45 belongs to account `1000000456`. The demo uses the highest ticket number on an account as its latest ticket.
+
+## Checks
+
+```sh
+npm run build
+npm run lint
+npm test
+npm run test:e2e
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+Tests cover account isolation, latest-ticket lookup, rate limiting, response formatting, and provider errors. They run with mocked provider responses.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+## Deployment configuration
 
-## Resources
+To serve real customers, replace the sample store with a ticket database or API, and configure a trusted identity provider. Issue RS256 access tokens containing `iss`, `aud`, `sub`, `exp`, and `account_id`. Set `account_id` from verified customer membership and encode it as a string of digits to preserve leading zeros.
 
-Check out a few resources that may come in handy when working with NestJS:
+| Environment variable | Purpose |
+| --- | --- |
+| `CUSTOMER_AUTH_PUBLIC_KEY` | Issuer's PEM-encoded RSA public key. Literal `\n` sequences are supported. |
+| `CUSTOMER_AUTH_ISSUER` | Expected token issuer. |
+| `CUSTOMER_AUTH_AUDIENCE` | Expected audience for this API. |
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Set `NODE_ENV=production` in the deployment environment. Production startup requires the JWT settings above and an HTTPS Groq URL. Build with `npm run build` and start with `npm run start:prod`. `GET /health` checks that the process is up without calling Groq.
 
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Chat accepts messages up to 2,000 characters within a 16 KB request body. The rate limit is 20 requests per account per minute per server process. Use shared rate-limit storage or an API gateway for multiple replicas. Each Groq call has a 12-second timeout and a 1,024-token output limit. The agent makes at most two calls per chat request.
