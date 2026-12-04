@@ -15,9 +15,11 @@ const { publicKey, privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
 });
 
-// Sign a one-hour token for account 1000000123, which owns tickets 42–44 in src/tools/sample-tickets.ts.
+// Sign a one-hour token for the seeded demo customer. The phone claim is checked against PostgreSQL.
+const customerId = '11111111-1111-4111-8111-111111111111';
+const phoneNumber = '+15550100001';
 const token = new JwtService({ privateKey }).sign(
-  { sub: 'demo-user', account_id: '1000000123' },
+  { sub: customerId, phone_number: phoneNumber },
   { algorithm: 'RS256', issuer, audience, expiresIn: '1h' },
 );
 
@@ -55,7 +57,7 @@ const app = spawn(
 
 // Print the token and where to find it later.
 function printToken() {
-  console.log('Local demo token for 1000000123, valid for one hour:');
+  console.log(`Local demo token for ${phoneNumber}, valid for one hour:`);
   console.log(token);
   console.log('You can also copy the token from .tmp/ticket-demo-token.txt.');
   if (process.stdin.isTTY) {

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { LlmService } from '../src/llm/llm.service';
+import { getDataSourceToken } from '@nestjs/typeorm';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -14,6 +15,16 @@ describe('AppController (e2e)', () => {
     })
       .overrideProvider(LlmService)
       .useValue({})
+      .overrideProvider(getDataSourceToken())
+      .useValue({
+        isInitialized: true,
+        options: { type: 'postgres' },
+        entityMetadatas: [],
+        manager: {},
+        destroy: jest.fn().mockResolvedValue(undefined),
+        getRepository: jest.fn(() => ({})),
+        query: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -31,6 +42,8 @@ describe('AppController (e2e)', () => {
     await app.close();
   });
 
-  it('serves a liveness check without contacting Groq', () =>
-    request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' }));
+  it('checks PostgreSQL without contacting Groq', () =>
+    request(app.getHttpServer())
+      .get('/health')
+      .expect(200, { status: 'ok', database: 'ok' }));
 });

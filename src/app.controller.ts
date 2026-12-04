@@ -1,10 +1,14 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { AppService } from './app.service';
 
 // Expose the root route and health check separately from the chat API.
 @Controller()
 export class AppController {
-  constructor(private readonly appService: AppService) {}
+  constructor(
+    private readonly appService: AppService,
+    private readonly dataSource: DataSource,
+  ) {}
 
   // Return the starter greeting from AppService.
   @Get()
@@ -12,9 +16,17 @@ export class AppController {
     return this.appService.getHello();
   }
 
-  // Let a health probe check that the app is running without calling Groq.
+  // Check both the HTTP process and PostgreSQL without calling Groq.
   @Get('health')
-  getHealth() {
-    return { status: 'ok' };
+  async getHealth() {
+    try {
+      await this.dataSource.query('SELECT 1');
+      return { status: 'ok', database: 'ok' };
+    } catch {
+      throw new ServiceUnavailableException({
+        status: 'unavailable',
+        database: 'unavailable',
+      });
+    }
   }
 }

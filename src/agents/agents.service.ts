@@ -6,18 +6,23 @@ import {
   ResponseInputItem,
   ResponseFunctionToolCall,
 } from 'openai/resources/responses/responses';
-import {
-  findCustomerTicket,
-  findLatestCustomerTicket,
-} from '../tools/getTicketDetails.handler';
+import { TicketsService } from '../tickets/tickets.service';
 
 // Coordinate the Groq conversation and the application's ticket lookup.
 @Injectable()
 export class AgentsService {
-  constructor(private readonly llmService: LlmService) {}
+  constructor(
+    private readonly llmService: LlmService,
+    private readonly ticketsService: TicketsService,
+  ) {}
 
-  async run(message: string, accountId: string): Promise<AIResponse> {
+  async run(
+    message: string,
+    customerId: string,
+    history: ResponseInputItem[] = [],
+  ): Promise<AIResponse> {
     const input: ResponseInputItem[] = [
+      ...history,
       {
         role: 'user',
         content: message,
@@ -41,7 +46,7 @@ export class AgentsService {
       toolOutputs.push({
         type: 'function_call_output',
         call_id: toolCall.call_id,
-        output: this.getTicketToolOutput(toolCall.arguments, accountId),
+        output: await this.getTicketToolOutput(toolCall.arguments, customerId),
       });
     }
 
@@ -61,7 +66,10 @@ export class AgentsService {
     );
   }
 
-  private getTicketToolOutput(rawArguments: string, accountId: string): string {
+  private async getTicketToolOutput(
+    rawArguments: string,
+    customerId: string,
+  ): Promise<string> {
     // Tool arguments arrive as JSON text. Validate them before looking up a ticket.
     let args: unknown;
     try {
@@ -83,7 +91,8 @@ export class AgentsService {
     if (args.ticketId === null) {
       return JSON.stringify({
         result: 'latest_ticket',
-        latestTicket: findLatestCustomerTicket(accountId),
+        latestTicket:
+          await this.ticketsService.findLatestCustomerTicket(customerId),
       });
     }
 
@@ -98,12 +107,16 @@ export class AgentsService {
     }
 
     // Look up the ticket under the verified account. Use the same fallback for missing and inaccessible tickets.
-    const ticket = findCustomerTicket(args.ticketId, accountId);
+    const ticket = await this.ticketsService.findCustomerTicket(
+      args.ticketId,
+      customerId,
+    );
     if (!ticket) {
       return JSON.stringify({
         result: 'ticket_unavailable',
         requestedTicketId: args.ticketId,
-        latestTicket: findLatestCustomerTicket(accountId),
+        latestTicket:
+          await this.ticketsService.findLatestCustomerTicket(customerId),
       });
     }
 

@@ -8,10 +8,12 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createPublicKey } from 'node:crypto';
 import type { Request } from 'express';
+import { CustomersService } from '../customers/customers.service';
 
 // Share the verified account ID with the chat controller and rate limiter.
 export interface CustomerRequest extends Request {
-  customerAccountId: string;
+  customerId: string;
+  customerPhoneNumber: string;
 }
 
 @Injectable()
@@ -19,7 +21,10 @@ export class CustomerAuthGuard implements CanActivate {
   private readonly verifier?: JwtService;
 
   // Load the identity provider settings. The local demo passes its temporary settings to NestJS.
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly customersService: CustomersService,
+  ) {
     const pem = config.get<string>('CUSTOMER_AUTH_PUBLIC_KEY');
     const issuer = config.get<string>('CUSTOMER_AUTH_ISSUER');
     const audience = config.get<string>('CUSTOMER_AUTH_AUDIENCE');
@@ -58,7 +63,7 @@ export class CustomerAuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    let claims: { sub?: unknown; exp?: unknown; account_id?: unknown };
+    let claims: { sub?: unknown; exp?: unknown; phone_number?: unknown };
     try {
       claims = await this.verifier.verifyAsync(token);
     } catch {
@@ -67,17 +72,25 @@ export class CustomerAuthGuard implements CanActivate {
 
     if (
       typeof claims?.sub !== 'string' ||
-      !claims.sub.trim() ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(claims.sub) ||
       typeof claims.exp !== 'number' ||
       !Number.isFinite(claims.exp) ||
-      typeof claims.account_id !== 'string' ||
-      !/^\d+$/.test(claims.account_id)
+      typeof claims.phone_number !== 'string' ||
+      !/^\+[1-9]\d{1,14}$/.test(claims.phone_number)
     ) {
       throw new UnauthorizedException();
     }
 
-    // Attach the account from the verified token for this request.
-    request.customerAccountId = claims.account_id;
+    const customer = await this.customersService.findByIdAndPhoneNumber(
+      claims.sub,
+      claims.phone_number,
+    );
+    if (!customer) {
+      throw new UnauthorizedException();
+    }
+
+    request.customerId = customer.id;
+    request.customerPhoneNumber = customer.phoneNumber;
     return true;
   }
 }
